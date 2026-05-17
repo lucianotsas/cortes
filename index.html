@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ONU Monitor · Cortes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f1f5f9; --bg-2:#e2e8f0; --surface:#fff;
+  --text:#0f172a; --text-2:#475569; --text-3:#94a3b8;
+  --border:#e2e8f0; --border-2:#cbd5e1;
+  --accent:#0891b2; --accent-dark:#0e7490;
+  --warn:#f59e0b; --ok:#10b981; --ok-dark:#059669; --ok-bg:#d1fae5;
+  --magenta:#be185d;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:'Inter',-apple-system,'Segoe UI',sans-serif;
+  background:var(--bg); color:var(--text);
+  font-size:15px; line-height:1.4; min-height:100vh;
+}
+
+/* =========== CONFIG SCREEN (primera vez) =========== */
+.config-screen{
+  position:fixed; inset:0; background:var(--bg);
+  display:flex; align-items:center; justify-content:center;
+  padding:20px; z-index:100;
+}
+.config-card{
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:12px; padding:32px; max-width:520px; width:100%;
+  box-shadow:0 12px 40px rgba(0,0,0,.08);
+}
+.config-card h2{font-size:22px; margin-bottom:8px; letter-spacing:-.3px}
+.config-card .sub{color:var(--text-2); font-size:14px; margin-bottom:20px}
+.config-card label{
+  display:block; font-size:11px; font-weight:600; letter-spacing:.8px;
+  text-transform:uppercase; color:var(--text-3); margin-bottom:6px; margin-top:14px;
+}
+.config-card input{
+  width:100%; padding:11px 14px; border:1px solid var(--border-2);
+  border-radius:8px; font-size:14px; font-family:'JetBrains Mono',monospace;
+  background:var(--bg);
+}
+.config-card input:focus{outline:none; border-color:var(--accent); background:#fff; box-shadow:0 0 0 3px rgba(8,145,178,.15)}
+.config-card button{
+  width:100%; margin-top:18px; padding:13px;
+  background:var(--accent); color:#fff; border:none; border-radius:8px;
+  font-size:14px; font-weight:600; cursor:pointer; font-family:inherit;
+}
+.config-card button:hover{background:var(--accent-dark)}
+.config-help{
+  background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a;
+  padding:12px 14px; border-radius:8px; font-size:13px; margin-bottom:16px; line-height:1.55;
+}
+.config-help b{color:#1e40af}
+.config-error{
+  background:#fef2f2; border:1px solid #fecaca; color:#991b1b;
+  padding:10px 14px; border-radius:8px; font-size:13px; margin-top:12px;
+}
+
+/* =========== TOPBAR =========== */
+.topbar{
+  background:var(--text);color:#fff;
+  padding:14px 22px;display:flex;align-items:center;justify-content:space-between;
+  gap:16px;flex-wrap:wrap;position:sticky;top:0;z-index:100;
+  box-shadow:0 2px 10px rgba(0,0,0,.15);
+}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand-logo{
+  width:36px;height:36px;border-radius:8px;
+  background:linear-gradient(135deg,#00d9ff,var(--accent));
+  display:grid;place-items:center;font-weight:700;color:#001018;
+  font-family:'JetBrains Mono',monospace;font-size:13px;flex-shrink:0;
+}
+.brand-title{font-size:16px;font-weight:700;letter-spacing:-.2px}
+.brand-sub{font-size:11px;color:#94a3b8;font-family:'JetBrains Mono',monospace;letter-spacing:.8px;text-transform:uppercase}
+
+.topbar-stats{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.kpi{
+  background:rgba(255,255,255,.08);padding:6px 14px;border-radius:8px;
+  display:flex;gap:8px;align-items:baseline;
+  border:1px solid rgba(255,255,255,.08);
+}
+.kpi-val{font-size:18px;font-weight:700;font-family:'JetBrains Mono',monospace;line-height:1}
+.kpi-lbl{font-size:10px;color:#94a3b8;letter-spacing:1px;text-transform:uppercase;font-weight:600}
+.kpi.done{background:rgba(16,185,129,.18);border-color:rgba(16,185,129,.3)}
+.kpi.done .kpi-val{color:#6ee7b7}
+.kpi.pend{background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.3)}
+.kpi.pend .kpi-val{color:#fcd34d}
+
+.live{
+  display:flex;align-items:center;gap:7px;
+  font-family:'JetBrains Mono',monospace;font-size:11px;color:#94a3b8;
+  padding:6px 12px;background:rgba(255,255,255,.05);border-radius:6px;
+}
+.live-dot{
+  width:8px;height:8px;border-radius:50%;background:#10b981;
+  box-shadow:0 0 8px #10b981;animation:pulse 2s infinite;
+}
+.live.error .live-dot{background:#ef4444;box-shadow:0 0 8px #ef4444;animation:none}
+.live.connecting .live-dot{background:#f59e0b;box-shadow:0 0 8px #f59e0b}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* =========== FILTERS BAR =========== */
+.filters{
+  background:var(--surface);border-bottom:1px solid var(--border);
+  padding:14px 22px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;
+  position:sticky;top:64px;z-index:99;
+  box-shadow:0 1px 4px rgba(0,0,0,.04);
+}
+.search{flex:1;min-width:240px;max-width:480px;position:relative}
+.search input{
+  width:100%;padding:11px 14px 11px 38px;
+  background:var(--bg);border:1px solid var(--border-2);
+  border-radius:8px;font-size:14px;color:var(--text);font-family:inherit;
+}
+.search input:focus{outline:none;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(8,145,178,.15)}
+.search::before{
+  content:"⌕";position:absolute;left:14px;top:50%;transform:translateY(-50%);
+  font-size:18px;color:var(--text-3);pointer-events:none;
+}
+
+.tabs{display:flex;gap:6px;background:var(--bg);padding:4px;border-radius:8px;border:1px solid var(--border)}
+.tab{
+  padding:8px 16px;border:none;background:transparent;
+  font-size:13px;font-weight:600;color:var(--text-2);cursor:pointer;
+  border-radius:6px;transition:all .15s;font-family:inherit;
+  display:flex;gap:8px;align-items:center;
+}
+.tab:hover{color:var(--text)}
+.tab.active{background:#fff;color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.tab .ct{
+  background:var(--bg-2);color:var(--text-2);padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;
+}
+.tab.active .ct{background:var(--accent);color:#fff}
+
+/* =========== MAIN =========== */
+main{padding:20px 22px 80px;max-width:1600px;margin:0 auto}
+
+.progress-bar{
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  padding:14px 18px;margin-bottom:18px;
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+}
+.progress-track{flex:1;min-width:200px;height:10px;background:var(--bg-2);border-radius:5px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--ok),var(--ok-dark));transition:width .4s ease;border-radius:5px}
+.progress-text{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--text-2);white-space:nowrap}
+.progress-text b{color:var(--ok-dark);font-size:15px}
+
+/* =========== GRID =========== */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+
+.card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-left:5px solid var(--warn);
+  border-radius:10px;
+  padding:16px 18px 14px;
+  transition:all .25s cubic-bezier(.4,1.6,.6,1);
+  position:relative;
+  display:flex;flex-direction:column;gap:10px;
+  box-shadow:0 1px 3px rgba(0,0,0,.04);
+}
+.card:hover{box-shadow:0 4px 16px rgba(0,0,0,.08);transform:translateY(-1px)}
+.card.done{
+  background:var(--ok-bg);
+  border-color:var(--ok);
+  border-left-color:var(--ok-dark);
+}
+.card.done .addr{color:var(--ok-dark)}
+.card.done .name{color:#064e3b}
+
+.addr{font-size:20px;font-weight:800;letter-spacing:-.4px;color:var(--text);line-height:1.15}
+.addr .num{color:var(--accent);font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:700}
+.card.done .addr .num{color:var(--ok-dark)}
+
+.name{font-size:15px;font-weight:600;color:var(--text-2)}
+.tel{
+  font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:500;color:var(--text-2);
+  display:flex;align-items:center;gap:7px;
+}
+.tel::before{content:"📞";font-size:14px}
+.tel a{color:inherit;text-decoration:none;border-bottom:1px dashed var(--text-3)}
+.tel a:hover{color:var(--accent);border-color:var(--accent)}
+
+.meta{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  font-size:11px;color:var(--text-3);
+  font-family:'JetBrains Mono',monospace;
+  margin-top:auto;padding-top:4px;
+  border-top:1px dashed var(--border);letter-spacing:.3px;
+}
+.meta .padre{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta .corte::before{content:"⏱ ";color:var(--magenta)}
+
+.actions{margin-top:4px}
+.btn-toggle{
+  width:100%;padding:11px 14px;border:none;border-radius:8px;
+  font-family:'Inter',inherit;font-size:13px;font-weight:700;letter-spacing:.5px;
+  text-transform:uppercase;cursor:pointer;
+  transition:all .15s;display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn-toggle.pending{background:var(--text);color:#fff}
+.btn-toggle.pending:hover{background:var(--accent);transform:scale(1.01)}
+.btn-toggle.pending::before{
+  content:"";width:14px;height:14px;border:2px solid #fff;border-radius:3px;
+}
+.btn-toggle.done{background:#fff;color:var(--ok-dark);border:2px solid var(--ok-dark)}
+.btn-toggle.done::before{content:"✓ ";font-size:16px;font-weight:800}
+.btn-toggle.done:hover{background:#f0fdf4}
+.btn-toggle:disabled{opacity:.6;cursor:wait}
+
+.done-info{
+  font-size:11px;color:var(--ok-dark);
+  font-family:'JetBrains Mono',monospace;
+  text-align:center;margin-top:4px;
+  display:flex;justify-content:center;gap:10px;flex-wrap:wrap;
+}
+.done-info b{font-weight:700}
+
+.obs{
+  background:#fef3c7;border:1px solid #fde68a;color:#78350f;
+  padding:6px 10px;border-radius:6px;font-size:12px;
+  display:flex;gap:6px;align-items:flex-start;
+}
+.obs::before{content:"⚠";flex-shrink:0}
+
+.empty{
+  background:var(--surface);border:2px dashed var(--border-2);
+  padding:50px 24px;border-radius:12px;text-align:center;color:var(--text-2);
+}
+.empty-icon{font-size:42px;margin-bottom:12px;opacity:.4}
+.empty h3{font-size:18px;font-weight:700;margin-bottom:6px;color:var(--text)}
+.empty p{font-size:14px}
+
+.toast{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:var(--text);color:#fff;
+  padding:11px 20px;border-radius:8px;
+  font-size:13px;font-weight:500;
+  box-shadow:0 12px 40px rgba(0,0,0,.25);
+  opacity:0;pointer-events:none;transition:all .25s;z-index:9999;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.error{background:#dc2626}
+
+.modal-bg{
+  position:fixed;inset:0;background:rgba(15,23,42,.6);
+  display:flex;align-items:center;justify-content:center;
+  z-index:1000;opacity:0;pointer-events:none;transition:opacity .2s;
+}
+.modal-bg.show{opacity:1;pointer-events:auto}
+.modal{
+  background:#fff;border-radius:12px;padding:24px;
+  width:90%;max-width:380px;
+  box-shadow:0 24px 60px rgba(0,0,0,.3);
+  transform:scale(.95);transition:transform .2s;
+}
+.modal-bg.show .modal{transform:scale(1)}
+.modal h3{font-size:17px;font-weight:700;margin-bottom:6px}
+.modal p{font-size:13px;color:var(--text-2);margin-bottom:14px}
+.modal input{
+  width:100%;padding:11px 14px;border:1px solid var(--border-2);
+  border-radius:8px;font-size:14px;font-family:inherit;margin-bottom:14px;
+}
+.modal input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(8,145,178,.15)}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end}
+.modal-actions button{
+  padding:10px 18px;border:none;border-radius:7px;
+  font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;
+}
+.modal-actions .cancel{background:var(--bg-2);color:var(--text)}
+.modal-actions .confirm{background:var(--ok);color:#fff}
+
+@media (max-width:600px){
+  .topbar{padding:10px 14px}
+  .filters{padding:12px 14px;top:auto;position:relative}
+  main{padding:14px 14px 60px}
+  .grid{grid-template-columns:1fr;gap:10px}
+  .topbar-stats{order:3;width:100%}
+}
+</style>
+</head>
+<body>
+
+<!-- PANTALLA DE CONFIGURACIÓN (solo si no hay credenciales hardcodeadas) -->
+<div class="config-screen" id="config-screen" hidden>
+  <div class="config-card">
+    <h2>Configuración inicial</h2>
+    <div class="sub">Necesitamos conectar esta página con tu base Firebase para sincronizar el estado entre múltiples usuarios.</div>
+
+    <div class="config-help">
+      <b>Si esta es la primera vez:</b> seguí los pasos del README para crear el proyecto Firebase. <b>Si ya está configurado:</b> el admin del proyecto debería haber editado este archivo con las credenciales, pero si no, podés pegarlas acá. Quedan guardadas en este navegador.
+    </div>
+
+    <label>Firebase Database URL</label>
+    <input type="text" id="cfg-db-url" placeholder="https://tu-proyecto-default-rtdb.firebaseio.com" autocomplete="off">
+
+    <label>API Key (apiKey de Firebase)</label>
+    <input type="text" id="cfg-api-key" placeholder="AIzaSyD..." autocomplete="off">
+
+    <button id="cfg-save">Conectar</button>
+    <div class="config-error" id="cfg-error" hidden></div>
+  </div>
+</div>
+
+<!-- INTERFAZ PRINCIPAL -->
+<div id="app">
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-logo">LB</div>
+    <div>
+      <div class="brand-title">ONU Monitor · Cortes</div>
+      <div class="brand-sub">DevLB Cloud · Tres Arroyos</div>
+    </div>
+  </div>
+  <div class="topbar-stats">
+    <div class="kpi"><span class="kpi-val" id="kpi-total">—</span><span class="kpi-lbl">Total</span></div>
+    <div class="kpi done"><span class="kpi-val" id="kpi-done">—</span><span class="kpi-lbl">Cambiadas</span></div>
+    <div class="kpi pend"><span class="kpi-val" id="kpi-pend">—</span><span class="kpi-lbl">Pendientes</span></div>
+  </div>
+  <div class="live connecting" id="live">
+    <span class="live-dot"></span>
+    <span id="live-text">Conectando…</span>
+  </div>
+</header>
+
+<div class="filters">
+  <div class="search"><input type="text" id="q" placeholder="Buscar dirección, nombre, teléfono…" autocomplete="off"></div>
+  <div class="tabs">
+    <button class="tab active" data-tab="pendientes">Pendientes <span class="ct" id="ct-pend">0</span></button>
+    <button class="tab" data-tab="cambiadas">Cambiadas <span class="ct" id="ct-done">0</span></button>
+    <button class="tab" data-tab="todos">Todos <span class="ct" id="ct-all">0</span></button>
+  </div>
+</div>
+
+<main>
+  <div class="progress-bar" id="progress-wrap" hidden>
+    <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+    <div class="progress-text"><b id="progress-pct">0%</b> · <span id="progress-detail">0 de 0</span></div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="empty" id="empty" hidden>
+    <div class="empty-icon">📭</div>
+    <h3 id="empty-title">Sin clientes con cortes</h3>
+    <p id="empty-msg">No hay registros para mostrar con los filtros actuales.</p>
+  </div>
+</main>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <h3>Marcar ONU como cambiada</h3>
+    <p>Opcional: indicá quién hizo el cambio para llevar el registro.</p>
+    <input type="text" id="tecnico-input" placeholder="Tu nombre / cuadrilla (opcional)" maxlength="60" autocomplete="name">
+    <div class="modal-actions">
+      <button class="cancel" id="modal-cancel">Cancelar</button>
+      <button class="confirm" id="modal-confirm">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+// ============ CLIENTES EMBEBIDOS ============
+const CLIENTES = [
+  {
+    "serial": "4E42454CB22623AD",
+    "nombre": "Difonzo y Marchi Difonzo y Marchi",
+    "domicilio": "1ra. Junta 667",
+    "tel": "15359075",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D10 - C4 1819",
+    "ult_bloqueo": "10-12-2025 08:28:51",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB1D29BA6",
+    "nombre": "Carlos Raimundo Godoy",
+    "domicilio": "Alem 361",
+    "tel": "15560025",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D2 - C4 BARRIO ISLAS MALVINAS",
+    "ult_bloqueo": "13-10-2025 11:35:11",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB2262BDF",
+    "nombre": "Maria del carmen Gutierrez",
+    "domicilio": "Almafuerte 984",
+    "tel": "15447384",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D2 - C6 FONAVI NORTE",
+    "ult_bloqueo": "13-08-2024 08:33:06",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB226239F",
+    "nombre": "Melisa Lang",
+    "domicilio": "Azcuenaga 1053",
+    "tel": "15358633",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D1 - C1 BOCA",
+    "ult_bloqueo": "13-01-2026 13:43:43",
+    "obs": "NBELB226239F    4E42454CB226239F"
+  },
+  {
+    "serial": "4E42454CB22617A9",
+    "nombre": "Haydee Blanco",
+    "domicilio": "Azcuenaga 1207",
+    "tel": "15545092",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D2 - C4 BOCA",
+    "ult_bloqueo": "10-12-2024 10:20:28",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB2264150",
+    "nombre": "Ana Maria Utrera",
+    "domicilio": "B. Atepam c 25",
+    "tel": "15524449",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D2 - C3 FONAVI NORTE",
+    "ult_bloqueo": "13-10-2025 11:35:11",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB308ADB5",
+    "nombre": "Hernan Del Blanco",
+    "domicilio": "Betolaza 214 Local 1",
+    "tel": "15403017",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D5 - C5 1819",
+    "ult_bloqueo": "10-12-2024 10:20:28",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB1F59B35",
+    "nombre": "Carlos Alberto Gomez",
+    "domicilio": "Brown 1335",
+    "tel": "15348671",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D2 - C3 BOCA",
+    "ult_bloqueo": "13-10-2025 11:35:12",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB1F5A063",
+    "nombre": "Jose Luis Ordoñez",
+    "domicilio": "Buchardo 156",
+    "tel": "15521131",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D1 - C5 ISLAS MALVINAS",
+    "ult_bloqueo": "08-04-2026 08:21:00",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB2262224",
+    "nombre": "Lucia Ramos",
+    "domicilio": "Buchardo 850",
+    "tel": "15531832",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D5 - C1 BARRIO ISLAS MALVINAS",
+    "ult_bloqueo": "10-12-2025 08:28:52",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB22624ED",
+    "nombre": "Facundo Zabaljauregui",
+    "domicilio": "Chacabuco 489 P A D A",
+    "tel": "15609395",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "Caja 6-Anillo 48A-AH- B:Azul-F: Blanca",
+    "ult_bloqueo": "11-07-2023 10:10:24",
+    "obs": "Chacabuco 489 P A D A"
+  },
+  {
+    "serial": "4E42454CB1FC3ED9",
+    "nombre": "Cintia Anabella Soldavini",
+    "domicilio": "Corrientes 1235",
+    "tel": "15491998",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D1 - C2 FLORENTINO LIEBANA",
+    "ult_bloqueo": "12-09-2023 09:30:13",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB2261877",
+    "nombre": "Rosana Sandra Vidal",
+    "domicilio": "Estrada 1055 P 2",
+    "tel": "15510171",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D1 - C7 EL NACIONAL",
+    "ult_bloqueo": "18-08-2025 09:12:09",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CAA461945",
+    "nombre": "Dario Cesar Illescas",
+    "domicilio": "Falucho 676 D 5",
+    "tel": "15576780",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D3 - C4 1819",
+    "ult_bloqueo": "13-11-2025 08:28:00",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB2261C26",
+    "nombre": "Mirta Jensen",
+    "domicilio": "Falucho Nº 545 3C",
+    "tel": "15570290",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D3 - C8 1819 Edificio Olimpo",
+    "ult_bloqueo": "10-12-2024 10:20:28",
+    "obs": "Falucho Nº 545 3C"
+  },
+  {
+    "serial": "4E42454CB2261B2E",
+    "nombre": "Eduardo Carlos Saglio",
+    "domicilio": "I.La Catolica 1125",
+    "tel": "15536891",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D6 - C1 OLIMPO",
+    "ult_bloqueo": "10-12-2024 10:20:28",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB2261868",
+    "nombre": "Alan Jesus D Annunzio",
+    "domicilio": "L. V. Lopez 827 PA",
+    "tel": "15553458",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D6 - C7 1819",
+    "ult_bloqueo": "10-09-2024 11:12:59",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB1E24774",
+    "nombre": "Maria Evarista Dupuy",
+    "domicilio": "La Rioja 953",
+    "tel": "15525384",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D3 - C3 FONAVI NORTE",
+    "ult_bloqueo": "11-07-2025 08:21:17",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB2113662",
+    "nombre": "Thomas agustin Federico",
+    "domicilio": "Las heras 1298",
+    "tel": "15653121",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D4 - C3 BOCA",
+    "ult_bloqueo": "07-10-2025 09:43:59",
+    "obs": "las heras 1298"
+  },
+  {
+    "serial": "4E42454CB1FC8729",
+    "nombre": "Maria Eva D annunzio",
+    "domicilio": "Leon 56",
+    "tel": "572838",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D6 - C8 Islas Malvinas",
+    "ult_bloqueo": "12-05-2026 09:42:10",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB1F5BA24",
+    "nombre": "Marcelo Galli",
+    "domicilio": "Magallanes 1227",
+    "tel": "15469740",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D4 - C7 OLIMPO",
+    "ult_bloqueo": "11-02-2025 08:45:45",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB1D32A80",
+    "nombre": "Nelida Ferretti",
+    "domicilio": "Mazzini 345",
+    "tel": "523473",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D2 - C7 EL NACIONAL",
+    "ult_bloqueo": "08-10-2024 12:16:59",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB20AD91A",
+    "nombre": "Alba Elena Alvarez",
+    "domicilio": "O. Duggan 161",
+    "tel": "15580238",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D1 - C8 EL NACIONAL",
+    "ult_bloqueo": "12-03-2025 09:03:28",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB2262379",
+    "nombre": "Marta Graciela Luna",
+    "domicilio": "P. Bahia Blanca 1027",
+    "tel": "15443872",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D1 - C5 FONAVI NORTE",
+    "ult_bloqueo": "21-02-2025 13:51:52",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB226188A",
+    "nombre": "CARLOS ANTONIO RUSSI",
+    "domicilio": "P.BAHIA BLANCA 1080 CASA 48",
+    "tel": "15447499",
+    "tel2": "15456603",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D1 - C4 FONAVI NORTE",
+    "ult_bloqueo": "15-02-2025 12:22:58",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB20AD771",
+    "nombre": "OSCAR ERNESTO CALVETE",
+    "domicilio": "P.N.CARRERA 15",
+    "tel": "15415713",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "Caja M-610- B:Azul-F:Blanc-Anillo 48A-AH",
+    "ult_bloqueo": "12-03-2025 09:03:28",
+    "obs": "ONU marca NOKIA"
+  },
+  {
+    "serial": "4E42454CB226291D",
+    "nombre": "Agroindustrias Ts As",
+    "domicilio": "Parque Industrial",
+    "tel": "15524771",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Ip Fija FTTH",
+    "padre": "Caja 4- anillo 96AH. B:azul-F: Verde",
+    "ult_bloqueo": "24-02-2026 14:07:16",
+    "obs": "155247871"
+  },
+  {
+    "serial": "4E42454CAA467AE6",
+    "nombre": "Maria Elsa Jensen",
+    "domicilio": "Quintana 934",
+    "tel": "2235421750",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D1 - C2 Almafuerte 95",
+    "ult_bloqueo": "11-05-2026 08:28:24",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CFA851AFB",
+    "nombre": "Sabina Sanchez",
+    "domicilio": "Reina Margarita 393",
+    "tel": "15414804",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D2 - C4 EL NACIONAL",
+    "ult_bloqueo": "10-09-2024 11:13:00",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CAA46A412",
+    "nombre": "JORGE MANUEL BARBULO",
+    "domicilio": "ROCA 836",
+    "tel": "15614461",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D10 - C7 1819",
+    "ult_bloqueo": "11-12-2025 12:56:29",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CFA861B8D",
+    "nombre": "Tomas Pallero",
+    "domicilio": "S. Costa 665",
+    "tel": "15614642",
+    "tel2": "15540049",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D5 - C5 1819",
+    "ult_bloqueo": "11-05-2026 08:28:24",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CFA852975",
+    "nombre": "Maria Elena Molfese",
+    "domicilio": "S. Costa 757",
+    "tel": "15456825",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D5 - C3 1819",
+    "ult_bloqueo": "10-03-2026 09:43:59",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CFA8626A3",
+    "nombre": "MAria Alejandra Ascorti",
+    "domicilio": "Saavedra 1504",
+    "tel": "15640976",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D3 - C3 BARRIO ISLAS MALVINAS",
+    "ult_bloqueo": "11-02-2025 08:45:45",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB2261F66",
+    "nombre": "Hugo Gaston Cejas",
+    "domicilio": "Santiago del Estero 865",
+    "tel": "15385124",
+    "tel2": "",
+    "plan": "Plan PPPoE RUBI Dinamico FTTH",
+    "padre": "D3 - C5 FONAVI NORTE",
+    "ult_bloqueo": "11-05-2026 08:28:24",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB226419C",
+    "nombre": "Hugo Alberto Roldan",
+    "domicilio": "Sebastin Costa 676",
+    "tel": "15419484",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D5 - C5 1819",
+    "ult_bloqueo": "08-11-2023 09:28:59",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB2262927",
+    "nombre": "Hilda Barraza",
+    "domicilio": "T. del Fuego 833 casa 39",
+    "tel": "15542261",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D1 - C7 FONAVI NORTE",
+    "ult_bloqueo": "10-12-2024 10:20:28",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB226195A",
+    "nombre": "Mirta Noemi Cabrera de Jaime",
+    "domicilio": "T. del Guego 923 Casa 91",
+    "tel": "15505250",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D3 - C1 FONAVI NORTE",
+    "ult_bloqueo": "19-06-2025 07:20:13",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CAA4631A5",
+    "nombre": "Olga Beatriz Pluis",
+    "domicilio": "Talcahuano 338",
+    "tel": "15606633",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D2 - C1 BOCA",
+    "ult_bloqueo": "12-03-2025 09:03:28",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CB1F59B09",
+    "nombre": "Hugo Americo Bramajo",
+    "domicilio": "Tierra del Fuego 926",
+    "tel": "15520784",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D3 - C1 FONAVI NORTE",
+    "ult_bloqueo": "01-10-2025 13:46:38",
+    "obs": ""
+  },
+  {
+    "serial": "4E42454CFA86470F",
+    "nombre": "Sebastian Calafate",
+    "domicilio": "Tierra del Fuego Nº 934",
+    "tel": "15644487",
+    "tel2": "",
+    "plan": "Plan PPPoE ZAFIRO Dinamico FTTH",
+    "padre": "D3 - C2 FONAVI NORTE",
+    "ult_bloqueo": "14-08-2023 09:22:42",
+    "obs": ""
+  }
+];
+
+// ============ CONFIGURACIÓN FIREBASE ============
+// >>> EDITÁ ESTAS DOS LÍNEAS CON LOS DATOS DE TU PROYECTO FIREBASE <<<
+// Ver instrucciones en el README.md
+const FIREBASE_CONFIG_DEFAULT = {
+  databaseURL: "https://onu-monitor-f1334-default-rtdb.firebaseio.com",
+  apiKey: "AIzaSyDx5RKsC3LEZSgzVraqJcvQ5z3GyoZPvxQ",
+};
+
+// ============ STATE ============
+const STATE = {
+  estado: {},  // { serial: { cambiada, cambiada_at, tecnico } }
+  filter: 'pendientes',
+  q: '',
+  db: null,
+  pendingToggle: null,
+};
+
+const $ = s => document.querySelector(s);
+const esc = s => (s==null?'':String(s)).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function fmtDateAR(s){
+  if(!s) return '';
+  const d = new Date(s);
+  if(isNaN(d)) return s;
+  return d.toLocaleDateString('es-AR',{day:'2-digit',month:'short'}) + ' ' + d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+}
+function parseAltura(domicilio){
+  if(!domicilio) return {altura:'s/n', sufijo:'', calle:''};
+  const m = domicilio.trim().match(/^(.+?)\s+(\d+)\s*(.*)$/);
+  if(!m) return {altura:'s/n', sufijo:'', calle:domicilio};
+  return {calle: m[1].trim(), altura: m[2], sufijo: (m[3]||'').trim()};
+}
+function showToast(msg, isError=false){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.toggle('error', !!isError);
+  t.classList.add('show');
+  clearTimeout(t._tm);
+  t._tm = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+function setLive(state, txt){
+  const el = $('#live');
+  el.classList.remove('error','connecting');
+  if(state==='error') el.classList.add('error');
+  else if(state==='connecting') el.classList.add('connecting');
+  $('#live-text').textContent = txt;
+}
+
+// ============ FIREBASE ============
+// Importamos los módulos una sola vez al cargar el script
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js';
+import { getDatabase, ref, onValue, set, remove } from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-database.js';
+
+let fbDb = null;       // referencia a la database
+let fbEstadoRef = null; // referencia al nodo onu_estado
+
+function initFirebase(config){
+  const app = initializeApp({
+    apiKey: config.apiKey,
+    databaseURL: config.databaseURL,
+  });
+  fbDb = getDatabase(app);
+  fbEstadoRef = ref(fbDb, 'onu_estado');
+}
+
+// ============ GET / SAVE CONFIG ============
+function getConfig(){
+  if(FIREBASE_CONFIG_DEFAULT.databaseURL && FIREBASE_CONFIG_DEFAULT.apiKey){
+    return FIREBASE_CONFIG_DEFAULT;
+  }
+  return null;
+}
+
+// ============ TOGGLE ============
+async function doToggle(serial, cambiada, tecnico){
+  if(!fbDb){ showToast('No conectado a Firebase', true); return; }
+  try{
+    const r = ref(fbDb, 'onu_estado/' + serial);
+    if(cambiada){
+      await set(r, {
+        cambiada: true,
+        cambiada_at: new Date().toISOString(),
+        tecnico: tecnico || null,
+      });
+      showToast('ONU marcada como cambiada ✓');
+    } else {
+      await remove(r);
+      showToast('Marca quitada');
+    }
+  }catch(e){
+    showToast('Error: ' + (e.message||e), true);
+    console.error(e);
+  }
+}
+
+async function handleToggle(cliente, makeDone){
+  if(makeDone){
+    STATE.pendingToggle = {serial: cliente.serial};
+    const saved = localStorage.getItem('devlb_onu_tecnico') || '';
+    $('#tecnico-input').value = saved;
+    $('#modal').classList.add('show');
+    setTimeout(()=>$('#tecnico-input').focus(), 100);
+  } else {
+    await doToggle(cliente.serial, false, null);
+  }
+}
+
+// ============ RENDER ============
+function render(){
+  const q = STATE.q.toLowerCase().trim();
+  // Combinar clientes + estado
+  const enriched = CLIENTES.map(c => {
+    const st = STATE.estado[c.serial];
+    return {
+      ...c,
+      cambiada: !!(st && st.cambiada),
+      cambiada_at: st?.cambiada_at || null,
+      tecnico: st?.tecnico || null,
+    };
+  });
+
+  const all = enriched;
+  const pendientes = all.filter(c=>!c.cambiada);
+  const cambiadas = all.filter(c=>c.cambiada);
+
+  $('#kpi-total').textContent = all.length;
+  $('#kpi-done').textContent = cambiadas.length;
+  $('#kpi-pend').textContent = pendientes.length;
+  $('#ct-pend').textContent = pendientes.length;
+  $('#ct-done').textContent = cambiadas.length;
+  $('#ct-all').textContent = all.length;
+
+  if(all.length>0){
+    $('#progress-wrap').hidden = false;
+    const pct = Math.round(cambiadas.length / all.length * 100);
+    $('#progress-fill').style.width = pct+'%';
+    $('#progress-pct').textContent = pct+'%';
+    $('#progress-detail').textContent = `${cambiadas.length} de ${all.length} ONUs cambiadas`;
+  } else {
+    $('#progress-wrap').hidden = true;
+  }
+
+  let pool;
+  if(STATE.filter === 'pendientes') pool = pendientes;
+  else if(STATE.filter === 'cambiadas') pool = cambiadas;
+  else pool = all;
+
+  if(q){
+    pool = pool.filter(c=>{
+      const hay = [c.nombre,c.domicilio,c.tel,c.tel2,c.serial,c.padre,c.plan].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  if(pool.length === 0){
+    $('#grid').innerHTML = '';
+    $('#empty').hidden = false;
+    if(STATE.filter==='pendientes' && pendientes.length===0 && all.length>0){
+      $('#empty-title').textContent = '¡Todas las ONUs fueron cambiadas! 🎉';
+      $('#empty-msg').textContent = `${cambiadas.length} cambios realizados. Ir a "Cambiadas" para ver el detalle.`;
+    } else {
+      $('#empty-title').textContent = q ? 'Sin resultados' : 'No hay clientes en esta vista';
+      $('#empty-msg').textContent = q ? 'Probá con otro término de búsqueda.' : '';
+    }
+    return;
+  }
+  $('#empty').hidden = true;
+
+  $('#grid').innerHTML = pool.map(c=>{
+    const p = parseAltura(c.domicilio);
+    const calleNombre = p.calle ? p.calle.replace(/\b\w/g, ch=>ch.toUpperCase()) : '—';
+    const tel = c.tel || c.tel2 || '';
+    const telLink = tel ? `<a href="tel:${esc(tel)}">${esc(tel)}</a>` : '—';
+    const doneInfo = c.cambiada ? `
+      <div class="done-info">
+        ${c.tecnico ? `<span>por <b>${esc(c.tecnico)}</b></span>` : ''}
+        <span>${fmtDateAR(c.cambiada_at)}</span>
+      </div>` : '';
+    const obs = c.obs ? `<div class="obs">${esc(c.obs)}</div>` : '';
+    return `
+    <article class="card ${c.cambiada?'done':''}" data-serial="${esc(c.serial)}">
+      <div class="addr">${esc(calleNombre)} <span class="num">${esc(p.altura)}</span>${p.sufijo?` <small style="font-size:13px;color:var(--text-3);font-weight:500">${esc(p.sufijo)}</small>`:''}</div>
+      <div class="name">${esc(c.nombre || '(sin nombre)')}</div>
+      <div class="tel">${telLink}</div>
+      ${obs}
+      <div class="meta">
+        <span class="padre" title="${esc(c.padre||'')}">${esc(c.padre||'—')}</span>
+        <span class="corte">${esc((c.ult_bloqueo||'').slice(0,10))}</span>
+      </div>
+      <div class="actions">
+        <button class="btn-toggle ${c.cambiada?'done':'pending'}">${c.cambiada ? 'ONU cambiada' : 'Marcar como cambiada'}</button>
+      </div>
+      ${doneInfo}
+    </article>`;
+  }).join('');
+
+  $('#grid').querySelectorAll('.btn-toggle').forEach(btn=>{
+    btn.onclick = (e)=>{
+      e.stopPropagation();
+      const serial = btn.closest('.card').dataset.serial;
+      const cliente = enriched.find(c=>c.serial===serial);
+      if(!cliente) return;
+      handleToggle(cliente, !cliente.cambiada);
+    };
+  });
+}
+
+// ============ MODAL ============
+$('#modal-cancel').onclick = ()=>{
+  $('#modal').classList.remove('show');
+  STATE.pendingToggle = null;
+};
+$('#modal-confirm').onclick = ()=>{
+  if(!STATE.pendingToggle) return;
+  const tecnico = $('#tecnico-input').value.trim();
+  if(tecnico) localStorage.setItem('devlb_onu_tecnico', tecnico);
+  const {serial} = STATE.pendingToggle;
+  $('#modal').classList.remove('show');
+  STATE.pendingToggle = null;
+  doToggle(serial, true, tecnico || null);
+};
+$('#tecnico-input').addEventListener('keydown', e=>{
+  if(e.key==='Enter') $('#modal-confirm').click();
+  if(e.key==='Escape') $('#modal-cancel').click();
+});
+$('#modal').addEventListener('click', e=>{
+  if(e.target.id==='modal') $('#modal-cancel').click();
+});
+
+// ============ TABS + SEARCH ============
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.onclick = ()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    STATE.filter = tab.dataset.tab;
+    render();
+  };
+});
+$('#q').oninput = e => { STATE.q = e.target.value; render(); };
+
+// ============ ARRANCAR ============
+async function startApp(config){
+  try{
+    setLive('connecting','Conectando con Firebase…');
+    initFirebase(config);
+    onValue(fbEstadoRef, (snap) => {
+      STATE.estado = snap.val() || {};
+      setLive('ok','En vivo · Conectado');
+      render();
+    }, (err) => {
+      setLive('error','Error: ' + (err.message||err));
+      console.error(err);
+      showToast('Error de conexión: ' + (err.message||err), true);
+    });
+  }catch(e){
+    setLive('error','Error de conexión');
+    showToast('No se pudo conectar a Firebase: ' + (e.message||e), true);
+    console.error(e);
+  }
+}
+
+// ============ INIT ============
+async function init(){
+  const config = getConfig();
+  if(!config){
+    // Solo cae acá si alguien dejó las credenciales vacías
+    $('#config-screen').hidden = false;
+    $('#app').hidden = true;
+    $('#cfg-save').onclick = async ()=>{
+      const databaseURL = $('#cfg-db-url').value.trim();
+      const apiKey = $('#cfg-api-key').value.trim();
+      $('#cfg-error').hidden = true;
+      if(!databaseURL || !apiKey){
+        $('#cfg-error').textContent = 'Completá ambos campos.';
+        $('#cfg-error').hidden = false;
+        return;
+      }
+      const cfg = { databaseURL, apiKey };
+      localStorage.setItem('devlb_onu_firebase_cfg', JSON.stringify(cfg));
+      location.reload();
+    };
+    // También leer de localStorage en este caso
+    try{
+      const stored = JSON.parse(localStorage.getItem('devlb_onu_firebase_cfg'));
+      if(stored && stored.databaseURL && stored.apiKey){
+        $('#config-screen').hidden = true;
+        $('#app').hidden = false;
+        render();
+        startApp(stored);
+        return;
+      }
+    }catch(e){}
+    return;
+  }
+  // Caso normal: credenciales hardcodeadas
+  $('#config-screen').hidden = true;
+  $('#app').hidden = false;
+  render();
+  startApp(config);
+}
+
+init();
+</script>
+</body>
+</html>
